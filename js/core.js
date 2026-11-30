@@ -9,8 +9,14 @@ NF.core = (() => {
     user: null,
     transactions: [],
     products: [],
-    shared: false,
-    withdrawn: false,
+    messages: [],
+    consent: {
+      shared: false,
+      withdrawn: false,
+      choices: [false, false, false, false],
+      audit: []
+    },
+    periodDays: 30,
     toastTimer: null
   };
 
@@ -50,21 +56,90 @@ NF.core = (() => {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   }
 
+  function dayGreeting(now = new Date()) {
+    const hour = now.getHours();
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+    return "Good evening";
+  }
+
+  function formatTime(date = new Date()) {
+    return new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  }
+
+  function formatShortDate(input) {
+    const date = input ? new Date(input) : new Date();
+    if (Number.isNaN(date.getTime())) return String(input || "Today");
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(date);
+  }
+
+  function formatRelativeDate(input, now = new Date()) {
+    if (!input) return "Today";
+    const date = new Date(input);
+    if (Number.isNaN(date.getTime())) return String(input);
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startItem = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const diffDays = Math.round((startToday - startItem) / 86400000);
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date);
+  }
+
   function loadUser(user) {
     state.user = user || null;
     const data = state.user ? NF.db.loadData(state.user.id) : NF.db.blankData();
     state.transactions = data.transactions;
     state.products = data.products;
-    state.shared = false;
-    state.withdrawn = false;
+    state.messages = data.messages;
+    state.consent = data.consent;
   }
 
   function persist() {
-    if (!state.user) return;
-    NF.db.saveData(state.user.id, {
+    if (!state.user) return true;
+    const saved = NF.db.saveData(state.user.id, {
       transactions: state.transactions,
-      products: state.products
+      products: state.products,
+      messages: state.messages,
+      consent: state.consent
     });
+    if (!saved) {
+      showToast("Browser storage is full. Older items may not persist after reload.");
+    }
+    return saved;
+  }
+
+  function csvCell(value) {
+    const text = String(value ?? "");
+    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  function exportCsv() {
+    if (!state.transactions.length) {
+      showToast("No transactions to export yet.");
+      return false;
+    }
+    const header = ["Date", "Type", "Category", "Description", "Detail", "Amount (ZMW)"];
+    const rows = state.transactions.map((item) => [
+      item.createdAt || item.date || "",
+      item.type,
+      item.category,
+      item.name,
+      item.detail,
+      item.type === "expense" ? -item.amount : item.amount
+    ]);
+    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `ndalama-flow-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast("Cash-flow CSV downloaded.");
+    return true;
   }
 
   return {
@@ -77,7 +152,12 @@ NF.core = (() => {
     escapeHtml,
     showToast,
     initials,
+    dayGreeting,
+    formatTime,
+    formatShortDate,
+    formatRelativeDate,
     loadUser,
-    persist
+    persist,
+    exportCsv
   };
 })();

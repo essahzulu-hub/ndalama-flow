@@ -35,18 +35,19 @@ Everything is stored in this browser's `localStorage` under `ndalama.v2.*`:
 
 - `users` – accounts (username, business name, phone, created date), each with a random salt and a SHA-256 hash of the PIN (a non-crypto hash is used if the browser has no WebCrypto). The PIN itself is never stored.
 - `session` – which account is signed in on this device.
-- `data.<account id>` – that account's transactions and product catalogue, kept separate per account.
+- `data.<account id>` – that account's transactions, product catalogue, saved chat history, and consent/audit state, kept separate per account.
 
 Two honest limits: this is per-device storage, not a server, and a client-side hash deters casual inspection rather than providing real security. On first load of this version the storage layer clears every earlier `ndalama.*` key, so old demo data starts from zero.
 
 ## Try it
 
-- Create an account, then record a transaction in chat, for example `Sold vegetables for K180` or `Paid K250 for transport`. The dashboard, category breakdown and weekly chart build from those entries.
-- Add an item on **Products & services** with a name, price and optional photo, then hit **Mark sold** to record that sale in your cash flow.
-- After five entries, **Loan chances** shows the illustrative readiness score and repayment estimate.
-- Select the information to share, review the confirmation, and open **Officer view**. Withdraw access to turn consent off and lock the officer preview.
+- Create an account, then record a transaction in chat, for example `Sold vegetables for K180`, `Sold 2 bags of charcoal for K150 each`, or `Paid K250 for transport`. Chat history persists per account, and you can undo or delete entries from Recent activity.
+- Add an item on **Products & services** with a name, price and optional photo (compressed locally in the browser), edit items anytime, or hit **Mark sold** (or mention the item in chat) to record that sale in your cash flow.
+- Use **Cash flow** to toggle between the last 30 days and all entries, inspect weekly bars and expense categories, or export a CSV summary.
+- After five entries, **Loan readiness** calculates an illustrative cash-flow profile and example estimate from your recorded entries.
+- Select the information to share, review the confirmation, and open **Officer view** (which remembers your consent choices and audit log). Withdraw access to turn consent off and lock the officer preview.
 - Sign out from the button in the sidebar profile.
 
 ## Scope and safety
 
-This is a front-end prototype that ships with no seeded data. It does not connect to Absa, a bank, a database server, or an AI service. The applicant shown in the officer view is the signed-in account. The readiness score and repayment estimate are static illustrations, revealed once five entries exist—not a credit score, eligibility assessment, loan offer, or lending decision. Chat entries are parsed locally in the browser and are not verified. Statement uploads, voice input, and Bemba/Nyanja translations are not implemented. Officer actions are illustrative only.
+This is a front-end prototype that ships with no seeded data. It does not connect to Absa, a bank, a database server, or an AI service. The applicant shown in the officer view is the signed-in account. The readiness score and repayment estimate are illustrative calculations revealed once five entries exist—not a credit score, eligibility assessment, loan offer, or lending decision. Chat entries are parsed locally in the browser and are not verified. Statement uploads, voice input, and Bemba/Nyanja translations are not implemented. Officer actions are illustrative only.

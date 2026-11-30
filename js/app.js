@@ -31,6 +31,8 @@ NF.app = (() => {
   function paintIdentity() {
     const user = state.user;
     if (!user) return;
+    const now = new Date();
+    const greetingPrefix = core.dayGreeting(now);
     const name = user.username;
     const phone = NF.auth.formatPhone(user.phone);
     const business = String(user.business || "").trim() || "Your business";
@@ -42,8 +44,23 @@ NF.app = (() => {
     if (profile) profile.title = phone;
     document.querySelectorAll(".profile .avatar").forEach((element) => { element.textContent = initials; });
 
+    const heroDate = document.getElementById("greeting-date");
+    if (heroDate) {
+      heroDate.textContent = new Intl.DateTimeFormat("en-GB", {
+        weekday: "long", day: "numeric", month: "long"
+      }).format(now).toUpperCase();
+    }
+    const greetingPrefixEl = document.getElementById("greeting-prefix");
+    if (greetingPrefixEl) greetingPrefixEl.textContent = greetingPrefix;
     const greeting = document.getElementById("greeting-name");
     if (greeting) greeting.textContent = name;
+
+    const chatDateLabel = document.getElementById("chat-date-label");
+    if (chatDateLabel) {
+      chatDateLabel.textContent = `Today, ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(now)}`;
+    }
+    const initialTime = document.getElementById("initial-greeting-time");
+    if (initialTime) initialTime.textContent = core.formatTime(now);
 
     const chatGreeting = document.querySelector("[data-greeting]");
     if (chatGreeting) {
@@ -51,7 +68,7 @@ NF.app = (() => {
       const tail = count
         ? `You already have ${count} ${count === 1 ? "entry" : "entries"} saved.`
         : "Nothing has been recorded yet, so this is a clean start.";
-      chatGreeting.textContent = `Good morning, ${name}! How is ${business} doing today? Tell me about a sale or expense and I’ll add it to your records. ${tail}`;
+      chatGreeting.textContent = `${greetingPrefix}, ${name}! How is ${business} doing today? Tell me about a sale or expense and I’ll add it to your records. ${tail}`;
     }
 
     const applicant = document.getElementById("officer-applicant-name");
@@ -85,6 +102,31 @@ NF.app = (() => {
       });
     }
 
+    const periodToggle = document.getElementById("period-toggle");
+    if (periodToggle) {
+      periodToggle.addEventListener("click", () => {
+        state.periodDays = state.periodDays === 30 ? 0 : 30;
+        const label = state.periodDays === 30 ? "LAST 30 DAYS" : "ALL TIME";
+        periodToggle.innerHTML = `${label} <span>${core.icon("chevron")}</span>`;
+        NF.records.refresh();
+        core.showToast(`Showing ${state.periodDays === 30 ? "last 30 days" : "all recorded entries"}.`);
+      });
+    }
+
+    document.getElementById("export-csv")?.addEventListener("click", () => core.exportCsv());
+    document.querySelector(".notification-button")?.addEventListener("click", () => {
+      const snap = NF.records.readinessSnapshot();
+      core.showToast(
+        snap.ready
+          ? `${snap.entries} entries saved · illustrative readiness ${snap.score}/100.`
+          : `${snap.entries} of ${core.MIN_ENTRIES} entries recorded toward your illustrative profile.`
+      );
+    });
+    document.querySelector(".category-details-button")?.addEventListener("click", () => {
+      const categories = NF.records.expenseCategories();
+      core.showToast(categories.length ? `Top expense: ${categories[0].name} (${core.money(categories[0].amount)}).` : "No expense categories recorded yet.");
+    });
+
     document.querySelector(".attach-button")?.addEventListener("click", () => core.showToast("Statement upload is not connected yet."));
     document.querySelector(".mic-button")?.addEventListener("click", () => core.showToast("Voice input is not available yet."));
   }
@@ -97,6 +139,7 @@ NF.app = (() => {
     }
     core.loadUser(user);
     NF.products.init();
+    NF.records.init();
     NF.chat.init();
     NF.consent.init();
     wire();

@@ -36,11 +36,13 @@ NF.db = (() => {
 
   function writeRaw(key, value) {
     memory.set(key, value);
-    if (!storage) return;
+    if (!storage) return false;
     try {
       storage.setItem(key, value);
+      return true;
     } catch (error) {
       /* Quota or a blocked storage context: the in-memory copy still holds. */
+      return false;
     }
   }
 
@@ -66,7 +68,7 @@ NF.db = (() => {
   }
 
   function write(key, value) {
-    writeRaw(key, JSON.stringify(value));
+    return writeRaw(key, JSON.stringify(value));
   }
 
   function init() {
@@ -110,8 +112,36 @@ NF.db = (() => {
     removeRaw(keys.session);
   }
 
+  function blankConsent() {
+    return {
+      shared: false,
+      withdrawn: false,
+      choices: [false, false, false, false],
+      audit: []
+    };
+  }
+
+  function normalizeConsent(raw) {
+    const base = blankConsent();
+    if (!raw || typeof raw !== "object") return base;
+    const choices = Array.isArray(raw.choices)
+      ? [0, 1, 2, 3].map((idx) => Boolean(raw.choices[idx]))
+      : base.choices;
+    return {
+      shared: Boolean(raw.shared),
+      withdrawn: Boolean(raw.withdrawn),
+      choices,
+      audit: Array.isArray(raw.audit) ? raw.audit.filter((item) => item && item.text) : []
+    };
+  }
+
   function blankData() {
-    return { transactions: [], products: [] };
+    return {
+      transactions: [],
+      products: [],
+      messages: [],
+      consent: blankConsent()
+    };
   }
 
   function loadData(userId) {
@@ -120,17 +150,20 @@ NF.db = (() => {
     const data = stored && typeof stored === "object" ? stored : {};
     return {
       transactions: Array.isArray(data.transactions) ? data.transactions : [],
-      products: Array.isArray(data.products) ? data.products : []
+      products: Array.isArray(data.products) ? data.products : [],
+      messages: Array.isArray(data.messages) ? data.messages : [],
+      consent: normalizeConsent(data.consent)
     };
   }
 
   function saveData(userId, data) {
     if (!userId) return false;
-    write(keys.data(userId), {
+    return write(keys.data(userId), {
       transactions: Array.isArray(data.transactions) ? data.transactions : [],
-      products: Array.isArray(data.products) ? data.products : []
+      products: Array.isArray(data.products) ? data.products : [],
+      messages: Array.isArray(data.messages) ? data.messages : [],
+      consent: normalizeConsent(data.consent)
     });
-    return true;
   }
 
   function wipeAll() {
